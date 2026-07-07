@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Все миграции в правильном порядке -->
+    <include file="db/changelog/changes/v1-create-users-table.xml"/>
+    <include file="db/changelog/changes/v2-create-teachers-table.xml"/>
+    <include file="db/changelog/changes/v3-create-admins-table.xml"/>
+    <include file="db/changelog/changes/v4-create-groups-table.xml"/>
+    <include file="db/changelog/changes/v5-create-students-table.xml"/>
+    <include file="db/changelog/changes/v6-create-assignations-table.xml"/>
+    <include file="db/changelog/changes/v7-add-check-constraints.xml"/>
+    <include file="db/changelog/changes/v8-add-refresh-token-fields.xml"/>
+    <include file="db/changelog/changes/v9-create-registration-requests-table.xml"/>
+    <include file="db/changelog/changes/v10-add-phone-number-to-registration-requests.xml"/>
+
+</databaseChangeLog>

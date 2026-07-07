@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="7" author="yarmo">
+        <comment>Добавление CHECK-ограничений для валидации</comment>
+
+        <sql>
+            ALTER TABLE students
+                ADD CONSTRAINT chk_student_phone
+                    CHECK (phone_number ~ '^\+7-\d{3}-\d{3}-\d{2}-\d{2}$' OR phone_number IS NULL);
+        </sql>
+
+        <sql>
+            ALTER TABLE students
+                ADD CONSTRAINT chk_student_email
+                    CHECK (email ~ '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$');
+        </sql>
+
+        <sql>
+            ALTER TABLE teachers
+                ADD CONSTRAINT chk_teacher_phone
+                    CHECK (phone_number ~ '^\+7-\d{3}-\d{3}-\d{2}-\d{2}$' OR phone_number IS NULL);
+        </sql>
+
+        <sql>
+            ALTER TABLE teachers
+                ADD CONSTRAINT chk_teacher_email
+                    CHECK (email ~ '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$');
+        </sql>
+
+        <sql>
+            ALTER TABLE admins
+                ADD CONSTRAINT chk_admin_phone
+                    CHECK (phone_number ~ '^\+7-\d{3}-\d{3}-\d{2}-\d{2}$' OR phone_number IS NULL);
+        </sql>
+
+        <sql>
+            ALTER TABLE admins
+                ADD CONSTRAINT chk_admin_email
+                    CHECK (email ~ '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$');
+        </sql>
+
+        <rollback>
+            <sql>
+                ALTER TABLE students DROP CONSTRAINT IF EXISTS chk_student_phone;
+                ALTER TABLE students DROP CONSTRAINT IF EXISTS chk_student_email;
+                ALTER TABLE teachers DROP CONSTRAINT IF EXISTS chk_teacher_phone;
+                ALTER TABLE teachers DROP CONSTRAINT IF EXISTS chk_teacher_email;
+                ALTER TABLE admins DROP CONSTRAINT IF EXISTS chk_admin_phone;
+                ALTER TABLE admins DROP CONSTRAINT IF EXISTS chk_admin_email;
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

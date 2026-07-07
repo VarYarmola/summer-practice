@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="8" author="yarmo">
+        <comment>Добавление полей для refresh token в таблицу users</comment>
+
+        <!-- Добавляем колонку refresh_token -->
+        <addColumn tableName="users">
+            <column name="refresh_token" type="VARCHAR(255)"/>
+        </addColumn>
+
+        <!-- Добавляем колонку refresh_token_expiry -->
+        <addColumn tableName="users">
+            <column name="refresh_token_expiry" type="TIMESTAMP"/>
+        </addColumn>
+
+        <rollback>
+            <dropColumn tableName="users" columnName="refresh_token"/>
+            <dropColumn tableName="users" columnName="refresh_token_expiry"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
