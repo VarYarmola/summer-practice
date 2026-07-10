@@ -4,6 +4,9 @@ import dev.vorstu.dto.Admin;
 import dev.vorstu.entities.AdminEntity;
 import dev.vorstu.entities.Role;
 import dev.vorstu.entities.UserEntity;
+import dev.vorstu.exceptions.AccessDeniedException;
+import dev.vorstu.exceptions.ConflictException;
+import dev.vorstu.exceptions.ResourceNotFoundException;
 import dev.vorstu.mapping.AdminMapper;
 import dev.vorstu.repository.AdminRepository;
 import dev.vorstu.repository.UserRepository;
@@ -34,7 +37,7 @@ public class AdminService {
 
     public List<Admin> getAllAdmins() {
         if (!securityUtil.isAdmin()) {
-            throw new RuntimeException("Only admin can view all admins");
+            throw new AccessDeniedException("Only admin can view all admins");
         }
         return adminRepository.findAll()
                 .stream()
@@ -45,10 +48,15 @@ public class AdminService {
     public Admin getAdminById(Long id) {
         return adminRepository.findById(id)
                 .map(adminMapper::toDto)
-                .orElseThrow(() -> new RuntimeException("Admin not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Admin", id));
     }
 
     public Admin createAdmin(Admin dto) {
+        // Проверяем, что email не занят
+        if (userRepository.existsByEmail(dto.getEmail())) {
+            throw new ConflictException("Email already registered: " + dto.getEmail());
+        }
+
         AdminEntity entity = adminMapper.toEntity(dto);
         AdminEntity saved = adminRepository.save(entity);
         return adminMapper.toDto(saved);
@@ -56,11 +64,20 @@ public class AdminService {
 
     public Admin updateAdmin(Admin dto) {
         if (!securityUtil.isAdmin()) {
-            throw new RuntimeException("Only admin can update admin");
+            throw new AccessDeniedException("Only admin can update admin");
+        }
+
+        if (dto.getId() == null) {
+            throw new IllegalArgumentException("Admin ID cannot be null");
         }
 
         AdminEntity existing = adminRepository.findById(dto.getId())
-                .orElseThrow(() -> new RuntimeException("Admin not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Admin", dto.getId()));
+
+        // Проверяем, что email не занят другим пользователем
+        if (!existing.getEmail().equals(dto.getEmail()) && userRepository.existsByEmail(dto.getEmail())) {
+            throw new ConflictException("Email already registered: " + dto.getEmail());
+        }
 
         existing.setFio(dto.getFio());
         existing.setPhoneNumber(dto.getPhoneNumber());
@@ -72,15 +89,14 @@ public class AdminService {
 
     @Transactional
     public void deleteAdmin(Long id) {
-        UserEntity currentUser = securityUtil.getCurrentUser();
-
         if (!securityUtil.isAdmin()) {
-            throw new RuntimeException("Only admin can delete an admin");
+            throw new AccessDeniedException("Only admin can delete an admin");
         }
 
         AdminEntity admin = adminRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Admin not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Admin", id));
 
+        // Удаляем связанного пользователя
         userRepository.findByEntityIdAndRole(id, Role.ADMIN)
                 .ifPresent(userRepository::delete);
 

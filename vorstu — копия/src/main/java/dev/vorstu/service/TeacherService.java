@@ -4,6 +4,9 @@ import dev.vorstu.dto.Teacher;
 import dev.vorstu.entities.Role;
 import dev.vorstu.entities.TeacherEntity;
 import dev.vorstu.entities.UserEntity;
+import dev.vorstu.exceptions.AccessDeniedException;
+import dev.vorstu.exceptions.ConflictException;
+import dev.vorstu.exceptions.ResourceNotFoundException;
 import dev.vorstu.mapping.TeacherMapper;
 import dev.vorstu.repository.TeacherRepository;
 import dev.vorstu.repository.UserRepository;
@@ -16,6 +19,7 @@ import java.util.stream.Collectors;
 
 @Service
 public class TeacherService {
+
     private final UserRepository userRepository;
     private final TeacherRepository teacherRepository;
     private final TeacherMapper teacherMapper;
@@ -41,12 +45,17 @@ public class TeacherService {
     public Teacher getTeacherById(Long id) {
         return teacherRepository.findById(id)
                 .map(teacherMapper::toDto)
-                .orElseThrow(() -> new RuntimeException("Teacher not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Teacher", id));
     }
 
     public Teacher createTeacher(Teacher dto) {
         if (!securityUtil.isAdmin()) {
-            throw new RuntimeException("Only admin can create a teacher");
+            throw new AccessDeniedException("Only admin can create a teacher");
+        }
+
+        // Проверяем, что email не занят
+        if (userRepository.existsByEmail(dto.getEmail())) {
+            throw new ConflictException("Email already registered: " + dto.getEmail());
         }
 
         TeacherEntity entity = teacherMapper.toEntity(dto);
@@ -56,7 +65,7 @@ public class TeacherService {
 
     public Teacher updateTeacher(Teacher dto) {
         if (dto.getId() == null) {
-            throw new RuntimeException("ID cannot be null");
+            throw new IllegalArgumentException("Teacher ID cannot be null");
         }
 
         UserEntity currentUser = securityUtil.getCurrentUser();
@@ -66,17 +75,22 @@ public class TeacherService {
         } else if (currentUser.getRole() == Role.TEACHER) {
             Long teacherId = currentUser.getEntityId();
             if (!dto.getId().equals(teacherId)) {
-                throw new RuntimeException("You can only edit your own profile");
+                throw new AccessDeniedException("You can only edit your own profile");
             }
             return updateTeacherInternal(dto);
         } else {
-            throw new RuntimeException("Only admin or teacher can update teacher profiles");
+            throw new AccessDeniedException("Only admin or teacher can update teacher profiles");
         }
     }
 
     private Teacher updateTeacherInternal(Teacher dto) {
         TeacherEntity existing = teacherRepository.findById(dto.getId())
-                .orElseThrow(() -> new RuntimeException("Teacher not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Teacher", dto.getId()));
+
+        // Проверяем, что email не занят другим пользователем
+        if (!existing.getEmail().equals(dto.getEmail()) && userRepository.existsByEmail(dto.getEmail())) {
+            throw new ConflictException("Email already registered: " + dto.getEmail());
+        }
 
         existing.setFio(dto.getFio());
         existing.setPhoneNumber(dto.getPhoneNumber());
@@ -88,19 +102,19 @@ public class TeacherService {
 
     @Transactional
     public void deleteTeacher(Long id) {
-        UserEntity currentUser = securityUtil.getCurrentUser();
-
         if (!securityUtil.isAdmin()) {
-            throw new RuntimeException("Only admin can delete a teacher");
+            throw new AccessDeniedException("Only admin can delete a teacher");
         }
 
         TeacherEntity teacher = teacherRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Teacher not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Teacher", id));
 
         userRepository.findByEntityIdAndRole(id, Role.TEACHER)
                 .ifPresent(userRepository::delete);
 
-        userRepository.deleteByEntityId(id);
+        // ❌ Убираем дублирующую строку
+        // userRepository.deleteByEntityId(id);
+
         teacherRepository.delete(teacher);
     }
 }

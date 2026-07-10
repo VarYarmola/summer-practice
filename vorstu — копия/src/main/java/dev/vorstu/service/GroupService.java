@@ -3,6 +3,9 @@ package dev.vorstu.service;
 import dev.vorstu.dto.Group;
 import dev.vorstu.dto.Student;
 import dev.vorstu.entities.*;
+import dev.vorstu.exceptions.AccessDeniedException;
+import dev.vorstu.exceptions.ConflictException;
+import dev.vorstu.exceptions.ResourceNotFoundException;
 import dev.vorstu.mapping.GroupMapper;
 import dev.vorstu.mapping.StudentMapper;
 import dev.vorstu.repository.AssignationRepository;
@@ -55,7 +58,7 @@ public class GroupService {
     public Group getGroupById(Long id) {
         return groupRepository.findById(id)
                 .map(groupMapper::toDto)
-                .orElseThrow(() -> new RuntimeException("Group not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Group", id));
     }
 
     // ---------- ПОЛУЧЕНИЕ СТУДЕНТОВ ГРУППЫ ----------
@@ -64,7 +67,7 @@ public class GroupService {
 
         // Проверяем, существует ли группа
         if (!groupRepository.existsById(groupId)) {
-            throw new RuntimeException("Group not found");
+            throw new ResourceNotFoundException("Group", groupId);
         }
 
         // TEACHER может видеть только свои группы
@@ -74,7 +77,7 @@ public class GroupService {
                     .map(group -> group.getTeacher() != null && group.getTeacher().getId().equals(teacherId))
                     .orElse(false);
             if (!isTeacherOfGroup) {
-                throw new RuntimeException("You don't have permission to view students of this group");
+                throw new AccessDeniedException("You don't have permission to view students of this group");
             }
         }
 
@@ -82,9 +85,9 @@ public class GroupService {
         if (currentUser.getRole() == Role.STUDENT) {
             Long studentId = currentUser.getEntityId();
             StudentEntity student = studentRepository.findById(studentId)
-                    .orElseThrow(() -> new RuntimeException("Student not found"));
+                    .orElseThrow(() -> new ResourceNotFoundException("Student", studentId));
             if (!student.getGroup().getId().equals(groupId)) {
-                throw new RuntimeException("You can only view your own group");
+                throw new AccessDeniedException("You can only view your own group");
             }
         }
 
@@ -98,11 +101,11 @@ public class GroupService {
     @Transactional
     public Group createGroup(Group dto) {
         if (!securityUtil.isAdmin()) {
-            throw new RuntimeException("Only admin can create groups");
+            throw new AccessDeniedException("Only admin can create groups");
         }
 
         if (groupRepository.existsByName(dto.getName())) {
-            throw new RuntimeException("Group with name '" + dto.getName() + "' already exists");
+            throw new ConflictException("Group with name '" + dto.getName() + "' already exists");
         }
 
         GroupEntity entity = groupMapper.toEntity(dto);
@@ -110,7 +113,7 @@ public class GroupService {
         // Устанавливаем преподавателя, если указан
         if (dto.getTeacherId() != null) {
             TeacherEntity teacher = teacherRepository.findById(dto.getTeacherId())
-                    .orElseThrow(() -> new RuntimeException("Teacher not found with id: " + dto.getTeacherId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Teacher", dto.getTeacherId()));
             entity.setTeacher(teacher);
         }
 
@@ -122,19 +125,19 @@ public class GroupService {
     @Transactional
     public Group updateGroup(Group dto) {
         if (!securityUtil.isAdmin()) {
-            throw new RuntimeException("Only admin can update groups");
+            throw new AccessDeniedException("Only admin can update groups");
         }
 
         if (dto.getId() == null) {
-            throw new RuntimeException("Group ID cannot be null");
+            throw new IllegalArgumentException("Group ID cannot be null");
         }
 
         GroupEntity existing = groupRepository.findById(dto.getId())
-                .orElseThrow(() -> new RuntimeException("Group not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Group", dto.getId()));
 
         // Проверяем уникальность названия
         if (!existing.getName().equals(dto.getName()) && groupRepository.existsByName(dto.getName())) {
-            throw new RuntimeException("Group with name '" + dto.getName() + "' already exists");
+            throw new ConflictException("Group with name '" + dto.getName() + "' already exists");
         }
 
         existing.setName(dto.getName());
@@ -142,7 +145,7 @@ public class GroupService {
         // Обновляем преподавателя
         if (dto.getTeacherId() != null) {
             TeacherEntity teacher = teacherRepository.findById(dto.getTeacherId())
-                    .orElseThrow(() -> new RuntimeException("Teacher not found"));
+                    .orElseThrow(() -> new ResourceNotFoundException("Teacher", dto.getTeacherId()));
             existing.setTeacher(teacher);
         } else {
             existing.setTeacher(null);
@@ -156,12 +159,14 @@ public class GroupService {
     @Transactional
     public void deleteGroup(Long id) {
         if (!securityUtil.isAdmin()) {
-            throw new RuntimeException("Only admin can delete groups");
+            throw new AccessDeniedException("Only admin can delete groups");
         }
 
         if (!groupRepository.existsById(id)) {
-            throw new RuntimeException("Group not found");
+            throw new ResourceNotFoundException("Group", id);
         }
+
+        // Удаляем все назначения преподавателей на эту группу
         assignationRepository.deleteByGroupId(id);
 
         groupRepository.deleteById(id);
