@@ -2,6 +2,8 @@ package dev.vorstu.controllers;
 
 import dev.vorstu.dto.*;
 import dev.vorstu.entities.*;
+import dev.vorstu.exceptions.BadRequestException;
+import dev.vorstu.exceptions.ResourceNotFoundException;
 import dev.vorstu.repository.*;
 import dev.vorstu.utils.JwtUtil;
 import org.springframework.http.ResponseEntity;
@@ -48,7 +50,6 @@ public class AuthController {
         this.adminRepository = adminRepository;
     }
 
-    // ------------------- LOGIN -------------------
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@RequestBody AuthRequest request) {
         authenticationManager.authenticate(
@@ -59,13 +60,11 @@ public class AuthController {
         UserEntity user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        // Генерируем токены
         String accessToken = jwtUtil.generateAccessToken(userDetails, user.getEntityId());
         String refreshToken = jwtUtil.generateRefreshToken(userDetails);
 
-        // Сохраняем Refresh Token в БД
         user.setRefreshToken(refreshToken);
-        user.setRefreshTokenExpiry(LocalDateTime.now().plusDays(7)); // 7 дней
+        user.setRefreshTokenExpiry(LocalDateTime.now().plusDays(7));
         userRepository.save(user);
 
         return ResponseEntity.ok(new AuthResponse(
@@ -76,7 +75,6 @@ public class AuthController {
         ));
     }
 
-    // ------------------- REGISTER -------------------
     @PostMapping("/register")
     public ResponseEntity<String> register(@RequestBody RegisterRequest request) {
         if (userRepository.existsByEmail(request.getEmail())) {
@@ -98,43 +96,44 @@ public class AuthController {
         return ResponseEntity.ok("User registered successfully as " + request.getRole());
     }
 
-    // ------------------- REFRESH TOKEN -------------------
+    @PostMapping("/change-password")
+    public ResponseEntity<String> changePassword(@RequestBody ChangePasswordRequest request) {
+        UserEntity user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new ResourceNotFoundException("User " + request.getEmail()));
+
+        if (!passwordEncoder.matches(request.getOldPassword(), user.getPassword())) {
+            throw new BadRequestException("Old password is incorrect");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+
+        return ResponseEntity.ok("Password changed successfully");
+    }
+
     @PostMapping("/refresh")
     public ResponseEntity<AuthResponse> refresh(@RequestBody RefreshRequest request) {
         String refreshToken = request.getRefreshToken();
 
-        // Проверяем, существует ли токен в БД
         UserEntity user = userRepository.findByRefreshToken(refreshToken)
                 .orElseThrow(() -> new RuntimeException("Invalid refresh token"));
 
-        // Проверяем, не истёк ли Refresh Token
         if (user.getRefreshTokenExpiry() == null || user.getRefreshTokenExpiry().isBefore(LocalDateTime.now())) {
             throw new RuntimeException("Refresh token has expired");
         }
 
-        // Валидируем Refresh Token
         if (!jwtUtil.validateRefreshToken(refreshToken)) {
             throw new RuntimeException("Invalid refresh token");
         }
-
-        // Генерируем новый Access Token
         String newAccessToken = jwtUtil.generateAccessToken(user, user.getEntityId());
-
-        // Опционально: обновляем Refresh Token (если хочешь)
-        // String newRefreshToken = jwtUtil.generateRefreshToken(user);
-        // user.setRefreshToken(newRefreshToken);
-        // user.setRefreshTokenExpiry(LocalDateTime.now().plusDays(7));
-        // userRepository.save(user);
 
         return ResponseEntity.ok(new AuthResponse(
                 newAccessToken,
-                refreshToken, // Если не обновляем Refresh Token, возвращаем старый
+                refreshToken,
                 user.getUsername(),
                 user.getRole().name()
         ));
     }
-
-    // ------------------- LOGOUT -------------------
     @PostMapping("/logout")
     public ResponseEntity<String> logout(@RequestBody RefreshRequest request) {
         String refreshToken = request.getRefreshToken();
@@ -142,7 +141,6 @@ public class AuthController {
         UserEntity user = userRepository.findByRefreshToken(refreshToken)
                 .orElseThrow(() -> new RuntimeException("Invalid refresh token"));
 
-        // Удаляем Refresh Token из БД
         user.setRefreshToken(null);
         user.setRefreshTokenExpiry(null);
         userRepository.save(user);
@@ -150,7 +148,6 @@ public class AuthController {
         return ResponseEntity.ok("Logged out successfully");
     }
 
-    // ------------------- CREATE ENTITY BY ROLE -------------------
     private Long createEntityByRole(RegisterRequest request) {
         switch (request.getRole()) {
             case STUDENT:

@@ -31,8 +31,6 @@ public class JwtUtil {
         return Keys.hmacShaKeyFor(secret.getBytes());
     }
 
-    // -------- Access Token --------
-
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
     }
@@ -73,8 +71,6 @@ public class JwtUtil {
         return createToken(claims, userDetails.getUsername(), expiration);
     }
 
-    // -------- Refresh Token --------
-
     public String generateRefreshToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("type", "refresh");
@@ -90,8 +86,6 @@ public class JwtUtil {
                 .signWith(getSigningKey(), SignatureAlgorithm.HS256)
                 .compact();
     }
-
-    // -------- Валидация --------
 
     public Boolean validateAccessToken(String token, UserDetails userDetails) {
         final String username = extractUsername(token);

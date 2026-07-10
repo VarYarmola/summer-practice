@@ -31,4 +31,21 @@ public class EmailUtil {
         );
         mailSender.send(message);
     }
+
+    public void sendConfirmationEmailWithPassword(String to, String fio, String confirmationLink, String temporaryPassword) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(fromEmail);
+        message.setTo(to);
+        message.setSubject("Подтверждение регистрации");
+        message.setText(
+                "Здравствуйте, " + fio + "!\n\n" +
+                        "Для завершения регистрации перейдите по ссылке:\n" +
+                        confirmationLink + "\n\n" +
+                        "Ваш временный пароль для входа: " + temporaryPassword + "\n\n" +
+                        "⚠️ Рекомендуем сменить пароль после первого входа.\n\n" +
+                        "Ссылка и пароль действительны 24 часа.\n\n" +
+                        "Если вы не регистрировались, проигнорируйте это письмо."
+        );
+        mailSender.send(message);
+    }
 }

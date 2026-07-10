@@ -42,7 +42,7 @@ public class StudentController {
 
     @PutMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public Student updateStudent(@PathVariable("id") Long id, @RequestBody Student student) {
-        student.setId(id);  // Устанавливаем ID из пути
+        student.setId(id);
         return studentService.updateStudent(student);
     }
 

@@ -30,13 +30,11 @@ public class RegistrationController {
 
     @PostMapping(value = "/upload-csv", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<RegistrationResponse> uploadCsv(@RequestParam("file") MultipartFile file) {
-        // Проверяем права: только ADMIN
         if (!securityUtil.isAdmin()) {
             return ResponseEntity.status(403).build();
         }
 
         try (Reader reader = new InputStreamReader(file.getInputStream())) {
-            // Парсим CSV
             CsvToBean<RegistrationCsvRow> csvToBean = new CsvToBeanBuilder<RegistrationCsvRow>(reader)
                     .withType(RegistrationCsvRow.class)
                     .withIgnoreLeadingWhiteSpace(true)

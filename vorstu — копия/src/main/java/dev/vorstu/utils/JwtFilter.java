@@ -36,24 +36,18 @@ public class JwtFilter extends OncePerRequestFilter {
         String email = null;
         String jwt = null;
 
-        // 1. Извлекаем токен из заголовка
         if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
             jwt = authorizationHeader.substring(7);
             try {
                 email = jwtUtil.extractUsername(jwt);
             } catch (Exception e) {
-                // Если токен невалидный (например, истёк) — просто пропускаем,
-                // но не выбрасываем исключение, чтобы не сломать фильтр
                 logger.warn("Invalid JWT token: " + e.getMessage());
             }
         }
 
-        // 2. Если email получен и пользователь ещё не аутентифицирован
         if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             UserDetails userDetails = userDetailsService.loadUserByUsername(email);
 
-            // 3. Проверяем, что это Access Token (не Refresh Token)
-            // и он валидный
             if (jwtUtil.validateAccessToken(jwt, userDetails)) {
                 UsernamePasswordAuthenticationToken authToken =
                         new UsernamePasswordAuthenticationToken(

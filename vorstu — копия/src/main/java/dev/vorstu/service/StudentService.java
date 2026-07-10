@@ -40,7 +40,6 @@ public class StudentService {
         this.userRepository = userRepository;
     }
 
-    // ---------- ПОЛУЧЕНИЕ ВСЕХ СТУДЕНТОВ ----------
     public List<Student> getAllStudents() {
         UserEntity currentUser = securityUtil.getCurrentUser();
 
@@ -66,16 +65,13 @@ public class StudentService {
         }
     }
 
-    // ---------- ПОЛУЧЕНИЕ СТУДЕНТА ПО ID ----------
     public Student getStudentById(Long id) {
         return studentRepository.findById(id)
                 .map(studentMapper::toDto)
                 .orElseThrow(() -> new ResourceNotFoundException("Student", id));
     }
 
-    // ---------- ПОЛУЧЕНИЕ СТУДЕНТОВ ПО ID ГРУППЫ ----------
     public List<Student> getStudentsByGroupId(Long groupId) {
-        // Проверяем, существует ли группа
         if (!groupRepository.existsById(groupId)) {
             throw new ResourceNotFoundException("Group", groupId);
         }
@@ -89,7 +85,6 @@ public class StudentService {
                 .collect(Collectors.toList());
     }
 
-    // ---------- ПОЛУЧЕНИЕ СТУДЕНТОВ ПО НАЗВАНИЮ ГРУППЫ ----------
     public List<Student> getStudentsByGroupName(String groupName) {
         GroupEntity group = groupRepository.findByName(groupName)
                 .orElseThrow(() -> new ResourceNotFoundException("Group" + groupName));
@@ -103,7 +98,6 @@ public class StudentService {
                 .collect(Collectors.toList());
     }
 
-    // ---------- СОЗДАНИЕ СТУДЕНТА ----------
     @Transactional
     public Student createStudent(Student dto) {
         // Проверяем, что email не занят
@@ -121,18 +115,14 @@ public class StudentService {
         return studentMapper.toDto(saved);
     }
 
-    // ---------- ОБНОВЛЕНИЕ СТУДЕНТА ----------
     public Student updateStudent(Student dto) {
         UserEntity currentUser = securityUtil.getCurrentUser();
 
-        // Проверяем, что студент с таким ID существует
         if (!studentRepository.existsById(dto.getId())) {
             throw new ResourceNotFoundException("Student", dto.getId());
         }
 
-        // Проверка прав
         if (currentUser.getRole() == Role.ADMIN) {
-            // ADMIN может редактировать любого
             return updateStudentInternal(dto);
         } else if (currentUser.getRole() == Role.TEACHER) {
             Long teacherId = currentUser.getEntityId();
@@ -140,7 +130,7 @@ public class StudentService {
                 throw new AccessDeniedException("You don't have permission to edit this student");
             }
             return updateStudentInternal(dto);
-        } else { // STUDENT
+        } else {
             Long studentId = currentUser.getEntityId();
             if (!dto.getId().equals(studentId)) {
                 throw new AccessDeniedException("You can only edit your own profile");
@@ -157,7 +147,6 @@ public class StudentService {
         StudentEntity existing = studentRepository.findById(dto.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Student", dto.getId()));
 
-        // Проверяем, что email не занят другим пользователем
         if (!existing.getEmail().equals(dto.getEmail()) && userRepository.existsByEmail(dto.getEmail())) {
             throw new ConflictException("Email already registered: " + dto.getEmail());
         }
@@ -175,12 +164,9 @@ public class StudentService {
         return studentMapper.toDto(updated);
     }
 
-    // ---------- УДАЛЕНИЕ СТУДЕНТА ----------
     @Transactional
     public void deleteStudent(Long id) {
         UserEntity currentUser = securityUtil.getCurrentUser();
-
-        // Только ADMIN может удалять студентов
         if (currentUser.getRole() != Role.ADMIN) {
             throw new AccessDeniedException("Only admin can delete students");
         }
@@ -188,12 +174,8 @@ public class StudentService {
         StudentEntity student = studentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Student", id));
 
-        // Удаляем связанного пользователя
         userRepository.findByEntityIdAndRole(id, Role.STUDENT)
                 .ifPresent(userRepository::delete);
-
-        // ❌ Убираем дублирующую строку
-        // userRepository.deleteByEntityId(id);
 
         studentRepository.delete(student);
     }

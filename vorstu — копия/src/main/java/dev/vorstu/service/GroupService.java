@@ -46,7 +46,6 @@ public class GroupService {
         this.assignationRepository = assignationRepository;
     }
 
-    // ---------- ПОЛУЧЕНИЕ ВСЕХ ГРУПП ----------
     public List<Group> getAllGroups() {
         return groupRepository.findAll()
                 .stream()
@@ -54,23 +53,19 @@ public class GroupService {
                 .collect(Collectors.toList());
     }
 
-    // ---------- ПОЛУЧЕНИЕ ГРУППЫ ПО ID ----------
     public Group getGroupById(Long id) {
         return groupRepository.findById(id)
                 .map(groupMapper::toDto)
                 .orElseThrow(() -> new ResourceNotFoundException("Group", id));
     }
 
-    // ---------- ПОЛУЧЕНИЕ СТУДЕНТОВ ГРУППЫ ----------
     public List<Student> getStudentsByGroupId(Long groupId) {
         UserEntity currentUser = securityUtil.getCurrentUser();
 
-        // Проверяем, существует ли группа
         if (!groupRepository.existsById(groupId)) {
             throw new ResourceNotFoundException("Group", groupId);
         }
 
-        // TEACHER может видеть только свои группы
         if (currentUser.getRole() == Role.TEACHER) {
             Long teacherId = currentUser.getEntityId();
             boolean isTeacherOfGroup = groupRepository.findById(groupId)
@@ -81,7 +76,6 @@ public class GroupService {
             }
         }
 
-        // STUDENT может видеть только свою группу
         if (currentUser.getRole() == Role.STUDENT) {
             Long studentId = currentUser.getEntityId();
             StudentEntity student = studentRepository.findById(studentId)
@@ -97,7 +91,6 @@ public class GroupService {
                 .collect(Collectors.toList());
     }
 
-    // ---------- СОЗДАНИЕ ГРУППЫ ----------
     @Transactional
     public Group createGroup(Group dto) {
         if (!securityUtil.isAdmin()) {
@@ -110,7 +103,6 @@ public class GroupService {
 
         GroupEntity entity = groupMapper.toEntity(dto);
 
-        // Устанавливаем преподавателя, если указан
         if (dto.getTeacherId() != null) {
             TeacherEntity teacher = teacherRepository.findById(dto.getTeacherId())
                     .orElseThrow(() -> new ResourceNotFoundException("Teacher", dto.getTeacherId()));
@@ -121,7 +113,6 @@ public class GroupService {
         return groupMapper.toDto(saved);
     }
 
-    // ---------- ОБНОВЛЕНИЕ ГРУППЫ ----------
     @Transactional
     public Group updateGroup(Group dto) {
         if (!securityUtil.isAdmin()) {
@@ -135,14 +126,12 @@ public class GroupService {
         GroupEntity existing = groupRepository.findById(dto.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Group", dto.getId()));
 
-        // Проверяем уникальность названия
         if (!existing.getName().equals(dto.getName()) && groupRepository.existsByName(dto.getName())) {
             throw new ConflictException("Group with name '" + dto.getName() + "' already exists");
         }
 
         existing.setName(dto.getName());
 
-        // Обновляем преподавателя
         if (dto.getTeacherId() != null) {
             TeacherEntity teacher = teacherRepository.findById(dto.getTeacherId())
                     .orElseThrow(() -> new ResourceNotFoundException("Teacher", dto.getTeacherId()));
@@ -155,7 +144,6 @@ public class GroupService {
         return groupMapper.toDto(updated);
     }
 
-    // ---------- УДАЛЕНИЕ ГРУППЫ ----------
     @Transactional
     public void deleteGroup(Long id) {
         if (!securityUtil.isAdmin()) {
@@ -166,7 +154,6 @@ public class GroupService {
             throw new ResourceNotFoundException("Group", id);
         }
 
-        // Удаляем все назначения преподавателей на эту группу
         assignationRepository.deleteByGroupId(id);
 
         groupRepository.deleteById(id);

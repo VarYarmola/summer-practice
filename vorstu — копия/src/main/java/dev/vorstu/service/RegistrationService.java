@@ -8,12 +8,14 @@ import dev.vorstu.exceptions.ConflictException;
 import dev.vorstu.exceptions.ResourceNotFoundException;
 import dev.vorstu.repository.*;
 import dev.vorstu.utils.EmailUtil;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.Random;
 
 @Service
 public class RegistrationService {
@@ -24,20 +26,24 @@ public class RegistrationService {
     private final TeacherRepository teacherRepository;
     private final UserRepository userRepository;
     private final EmailUtil emailUtil;
+    private final PasswordEncoder passwordEncoder;
 
     public RegistrationService(RegistrationRequestRepository requestRepository,
                                GroupRepository groupRepository,
                                StudentRepository studentRepository,
                                TeacherRepository teacherRepository,
                                UserRepository userRepository,
-                               EmailUtil emailUtil) {
+                               EmailUtil emailUtil,
+                               PasswordEncoder passwordEncoder) {
         this.requestRepository = requestRepository;
         this.groupRepository = groupRepository;
         this.studentRepository = studentRepository;
         this.teacherRepository = teacherRepository;
         this.userRepository = userRepository;
         this.emailUtil = emailUtil;
+        this.passwordEncoder = passwordEncoder;
     }
+
 
     @Transactional
     public RegistrationResponse processCsvRows(List<RegistrationCsvRow> rows) {
@@ -109,6 +115,7 @@ public class RegistrationService {
         Role role = Role.valueOf(row.getRole().toUpperCase());
 
         String token = UUID.randomUUID().toString();
+        String temporaryPassword = generateTemporaryPassword();
         LocalDateTime now = LocalDateTime.now();
 
         RegistrationRequestEntity request = new RegistrationRequestEntity();
@@ -121,17 +128,32 @@ public class RegistrationService {
         request.setCreatedAt(now);
         request.setExpiryDate(now.plusHours(24));
         request.setStatus(RegistrationStatus.PENDING);
-
+        request.setTemporaryPassword(passwordEncoder.encode(temporaryPassword)); // ← СОХРАНЯЕМ ХЕШ
         requestRepository.save(request);
 
-        // Отправляем письмо
         String confirmationLink = "http://localhost:8080/api/registration/confirm?token=" + token;
         System.out.println("========================================");
         System.out.println("Confirmation link for " + row.getEmail() + ":");
         System.out.println(confirmationLink);
+        System.out.println("Temporary password: " + temporaryPassword);
         System.out.println("========================================");
 
-        emailUtil.sendConfirmationEmail(row.getEmail(), row.getFio(), confirmationLink);
+        emailUtil.sendConfirmationEmailWithPassword(
+                row.getEmail(),
+                row.getFio(),
+                confirmationLink,
+                temporaryPassword
+        );
+    }
+
+    private String generateTemporaryPassword() {
+        String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+        StringBuilder sb = new StringBuilder();
+        Random random = new Random();
+        for (int i = 0; i < 8; i++) {
+            sb.append(chars.charAt(random.nextInt(chars.length())));
+        }
+        return sb.toString();
     }
 
     private boolean isValidEmail(String email) {
@@ -158,13 +180,12 @@ public class RegistrationService {
             throw new BadRequestException("Confirmation link has expired");
         }
 
-        // Создаём пользователя и сущность
         createUserFromRequest(request);
 
         request.setStatus(RegistrationStatus.CONFIRMED);
         requestRepository.save(request);
 
-        return "Registration confirmed successfully! You can now login.";
+        return "Registration confirmed successfully! You can now login with your temporary password.";
     }
 
     @Transactional
@@ -192,7 +213,7 @@ public class RegistrationService {
 
         UserEntity user = new UserEntity();
         user.setUsername(request.getEmail());
-        user.setPassword(""); // Пароль будет установлен позже при первом входе
+        user.setPassword(request.getTemporaryPassword());
         user.setRole(request.getRole());
         user.setEntityId(entityId);
 

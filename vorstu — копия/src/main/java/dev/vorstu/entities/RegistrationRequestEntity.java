@@ -39,6 +39,9 @@ public class RegistrationRequestEntity {
     @Column(name = "phone_number", length = 20)
     private String phoneNumber;
 
+    @Column(name = "temporary_password", length = 255)
+    private String temporaryPassword;
+
     public RegistrationRequestEntity() {}
 
     public RegistrationRequestEntity(String fio, Role role, String email, String groupName,
@@ -84,4 +87,6 @@ public class RegistrationRequestEntity {
     public void setStatus(RegistrationStatus status) { this.status = status; }
     public String getPhoneNumber() { return phoneNumber; }
     public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
+    public String getTemporaryPassword() { return temporaryPassword; }
+    public void setTemporaryPassword(String temporaryPassword) { this.temporaryPassword = temporaryPassword; }
 }

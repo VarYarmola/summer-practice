@@ -52,7 +52,6 @@ public class AdminService {
     }
 
     public Admin createAdmin(Admin dto) {
-        // Проверяем, что email не занят
         if (userRepository.existsByEmail(dto.getEmail())) {
             throw new ConflictException("Email already registered: " + dto.getEmail());
         }
@@ -74,7 +73,6 @@ public class AdminService {
         AdminEntity existing = adminRepository.findById(dto.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Admin", dto.getId()));
 
-        // Проверяем, что email не занят другим пользователем
         if (!existing.getEmail().equals(dto.getEmail()) && userRepository.existsByEmail(dto.getEmail())) {
             throw new ConflictException("Email already registered: " + dto.getEmail());
         }
@@ -96,7 +94,6 @@ public class AdminService {
         AdminEntity admin = adminRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Admin", id));
 
-        // Удаляем связанного пользователя
         userRepository.findByEntityIdAndRole(id, Role.ADMIN)
                 .ifPresent(userRepository::delete);
 

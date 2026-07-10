@@ -36,7 +36,6 @@ public class UserEntity implements UserDetails {
     @Column(name = "refresh_token_expiry")
     private LocalDateTime refreshTokenExpiry;
 
-    // Конструкторы
     public UserEntity() {}
 
     public UserEntity(String email, String password, Role role, Long entityId) {
@@ -68,7 +67,6 @@ public class UserEntity implements UserDetails {
     @Override
     public boolean isEnabled() { return true; }
 
-    // Геттеры и сеттеры
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

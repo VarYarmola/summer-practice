@@ -19,7 +19,7 @@ public class RegistrationCleanupScheduler {
         this.requestRepository = requestRepository;
     }
 
-    @Scheduled(cron = "0 0 * * * *") // каждый час
+    @Scheduled(cron = "0 0 * * * *")
     @Transactional
     public void cleanupExpiredRequests() {
         List<RegistrationRequestEntity> expired = requestRepository

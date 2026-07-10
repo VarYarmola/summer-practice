@@ -17,7 +17,6 @@ public class UserDto {
         this.entityId = entityId;
     }
 
-    // Геттеры и сеттеры
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

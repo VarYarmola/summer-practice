@@ -112,9 +112,6 @@ public class TeacherService {
         userRepository.findByEntityIdAndRole(id, Role.TEACHER)
                 .ifPresent(userRepository::delete);
 
-        // ❌ Убираем дублирующую строку
-        // userRepository.deleteByEntityId(id);
-
         teacherRepository.delete(teacher);
     }
 }

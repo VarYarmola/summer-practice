@@ -17,9 +17,8 @@ public class RegistrationCsvRow {
     private String groupName;
 
     @CsvBindByName(column = "phoneNumber")
-    private String phoneNumber;  // ← НОВОЕ ПОЛЕ
+    private String phoneNumber;
 
-    // ------------------- Конструкторы -------------------
     public RegistrationCsvRow() {}
 
     public RegistrationCsvRow(String fio, String role, String email, String groupName, String phoneNumber) {
@@ -30,7 +29,6 @@ public class RegistrationCsvRow {
         this.phoneNumber = phoneNumber;
     }
 
-    // ------------------- Геттеры и сеттеры -------------------
     public String getFio() { return fio; }
     public void setFio(String fio) { this.fio = fio; }
 
